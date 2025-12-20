@@ -1,0 +1,5 @@
+sku,name,description,price,active
+PROD-001,Wireless Headphones,High-quality wireless headphones,199.99,true
+PROD-002,Gaming Mouse,Ergonomic gaming mouse,79.99,true
+PROD-003,Bluetooth Speaker,Portable Bluetooth speaker,129.99,false
+PROD-004,Smart Watch,Fitness tracking smart watch,299.99,true

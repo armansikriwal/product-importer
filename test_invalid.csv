@@ -1,0 +1,5 @@
+sku,name,description,price,active
+INVALID-001,,Invalid product with empty name,,true
+INVALID-002,Valid Name,Valid description,invalid_price,true
+INVALID-003,Another Valid,Valid desc,123.45,maybe
+INVALID-004,Good Product,Good description,99.99,true
