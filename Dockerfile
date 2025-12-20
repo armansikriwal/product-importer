@@ -37,9 +37,6 @@ COPY --from=builder /root/.local /home/app/.local
 # Copy application code
 COPY . .
 
-# Copy static files
-COPY static /app/static
-
 # Create necessary directories with proper permissions
 RUN mkdir -p uploads static && \
     chown -R app:app /app/uploads /app/static
