@@ -1,107 +1,96 @@
-# Product Importer
+# Product Importer System
 
-A production-ready FastAPI application for importing products from CSV files with real-time progress tracking and webhook notifications.
+A comprehensive product data management system with a modern web interface for importing large CSV files asynchronously, featuring real-time progress tracking, bulk operations, and enterprise-grade UI.
 
-## Features
+## ✨ Features
 
-- 🚀 **FastAPI**: High-performance REST API with automatic OpenAPI docs
-- 📊 **CSV Import**: Async processing with progress tracking via Server-Sent Events
-- 🗄️ **PostgreSQL**: Robust database with SQLAlchemy ORM and Alembic migrations
-- 🔄 **Celery + Redis**: Background task processing for large file imports
-- 🪝 **Webhooks**: Real-time event notifications for import completion
-- 🐳 **Docker**: Complete containerization with multi-stage builds
-- 📈 **Monitoring**: Health checks, logging, and Flower for Celery monitoring
+### 🚀 Core Functionality
+- **Asynchronous CSV Import**: Handle large CSV files (~500k rows) without HTTP timeouts
+- **Real-time Progress**: Server-Sent Events (SSE) for live progress updates
+- **Idempotent Imports**: SKU-based deduplication ensures safe re-imports
+- **Scalable Architecture**: Event-driven with Celery workers and Redis
+- **RESTful API**: Full CRUD operations for products with pagination and filtering
 
-## Quick Start
+### 🎨 Modern Web Interface
+- **Professional UI**: Fulfil.io-inspired design with vibrant gradients and modern typography
+- **Bulk Operations**: Select multiple products and delete them in one action
+- **Smooth Navigation**: Seamless scrolling between sections with animated transitions
+- **Responsive Design**: Mobile-first approach that works on all devices
+- **Real-time Updates**: Live progress bars and status indicators
+- **Interactive Tables**: Sortable, searchable product tables with pagination
 
-### Development Setup
+### 🛠️ Production Ready
+- **Error Handling**: Comprehensive error management with user-friendly messages
+- **Security**: Proper input validation and secure file handling
+- **Performance**: Optimized queries and efficient data processing
+- **Docker Ready**: Complete containerized deployment with health checks
+- **Monitoring**: Celery Flower dashboard for task monitoring
 
-1. **Clone and setup:**
-   ```bash
-   git clone <repository-url>
-   cd product-importer
-   cp .env.example .env
-   # Edit .env with your database credentials
-   ```
+## Architecture
 
-2. **Run with Docker Compose:**
-   ```bash
-   # Initialize database
-   docker-compose --profile init run --rm db-init
-
-   # Start all services
-   docker-compose up -d
-
-   # Optional: Start monitoring
-   docker-compose --profile monitoring up -d
-   ```
-
-3. **API Documentation:**
-   - Swagger UI: http://localhost:8000/docs
-   - ReDoc: http://localhost:8000/redoc
-   - Flower (Celery monitoring): http://localhost:5555
-
-### Production Deployment
-
-1. **Environment Setup:**
-   ```bash
-   export POSTGRES_PASSWORD=your_secure_password
-   docker-compose -f docker-compose.yml up -d
-   ```
-
-2. **Health Check:**
-   ```bash
-   curl http://localhost:8000/health
-   ```
-
-## API Endpoints
-
-### CSV Import
-- `POST /api/v1/csv` - Upload CSV file for import
-- `GET /api/v1/jobs/{job_id}/events` - SSE progress stream
-- `GET /api/v1/jobs/{job_id}` - Get job status
-
-### Product Management
-- `GET /api/v1/products` - List products (paginated, searchable)
-- `POST /api/v1/products` - Create product (upsert by SKU)
-- `GET /api/v1/products/{id}` - Get product by ID
-- `PUT /api/v1/products/{id}` - Update product
-- `DELETE /api/v1/products/{id}` - Delete product
-- `DELETE /api/v1/products` - Delete all products
-
-### Webhooks
-- `GET /api/v1/webhooks` - List webhooks
-- `POST /api/v1/webhooks` - Create webhook
-- `POST /api/v1/webhooks/test/{id}` - Test webhook
-
-## CSV Format
-
-Expected CSV columns:
-```csv
-sku,name,description,price,active
-PROD001,Sample Product,Description here,29.99,true
-PROD002,Another Product,Different description,49.99,false
+```
+[ FastAPI Web Server ]     [ PostgreSQL ]
+         |                        |
+         | HTTP Requests          | Products
+         v                        | Import Jobs
+[ Redis / Celery ]         | Webhooks
+         |
+         | Async Tasks
+         v
+[ Celery Workers ] --> Process CSV --> Update DB
 ```
 
-## Environment Variables
+## Quick Start with Docker 🐳
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | `sqlite:///./test.db` |
-| `REDIS_URL` | Redis connection string | `redis://localhost:6379/0` |
-| `ENVIRONMENT` | App environment | `development` |
-| `POSTGRES_PASSWORD` | PostgreSQL password | `changeme123` |
+### Prerequisites
 
-## Docker Services
+- Docker and Docker Compose
+- At least 4GB RAM available
 
-- **api**: FastAPI application server
-- **worker**: Celery background task worker
-- **postgres**: PostgreSQL database
-- **redis**: Redis cache and message broker
-- **beat**: Celery periodic task scheduler (optional)
-- **flower**: Celery monitoring dashboard (optional)
+### Installation & Running
 
-## Development
+```bash
+# Clone the repository and navigate to it
+cd product-importer
+
+# Initialize the database (first time only)
+docker-compose --profile init up db-init
+
+# Start all services
+docker-compose up -d
+
+# View logs
+docker-compose logs -f api worker
+```
+
+### Services Available
+
+- **Web UI**: http://localhost:8000 (Complete web interface)
+  - Modern, responsive design inspired by Fulfil.io
+  - Drag & drop CSV upload with real-time progress
+  - Bulk product selection and deletion
+  - Smooth section navigation
+  - Mobile-optimized interface
+- **API Docs**: http://localhost:8000/docs (FastAPI auto-generated documentation)
+- **Flower** (Celery monitoring): http://localhost:5555
+- **PostgreSQL**: localhost:5432
+- **Redis**: localhost:6379
+
+### Stop Services
+
+```bash
+docker-compose down
+```
+
+## Alternative: Local Development
+
+### Prerequisites
+
+- Python 3.9+
+- PostgreSQL
+- Redis (for Celery)
+
+### Installation
 
 ```bash
 # Install dependencies
@@ -110,25 +99,85 @@ pip install -r requirements.txt
 # Run database migrations
 alembic upgrade head
 
-# Start development server
+# Start the API server
 python run.py
 
-# Start Celery worker
+# In another terminal, start Celery worker
 celery -A app.workers.celery_app worker --loglevel=info
 ```
 
-## Monitoring & Logs
+### API Endpoints
+
+#### Products
+- `GET /api/v1/products/` - List products (paginated, filterable)
+- `POST /api/v1/products/` - Create product
+- `GET /api/v1/products/{id}` - Get product by ID
+- `PUT /api/v1/products/{id}` - Update product
+- `DELETE /api/v1/products/{id}` - Delete product
+- `DELETE /api/v1/products/` - Delete all products
+
+#### CSV Import
+- `POST /api/v1/upload/csv` - Upload CSV file for import
+
+#### Progress Tracking
+- `GET /api/v1/jobs/{job_id}/events` - SSE progress stream
+- `GET /api/v1/jobs/{job_id}` - Get job status
+
+### CSV Format
+
+```csv
+sku,name,description,price,active
+PROD-001,Wireless Headphones,High-quality wireless headphones,199.99,true
+PROD-002,Gaming Mouse,Ergonomic gaming mouse,79.99,true
+```
+
+### Testing
+
+#### Automated Testing
+Run the comprehensive test script to verify everything works:
 
 ```bash
-# View application logs
-docker-compose logs api
-
-# View worker logs
-docker-compose logs worker
-
-# View all logs
-docker-compose logs
-
-# Access Flower dashboard
-open http://localhost:5555
+./test_docker.sh
 ```
+
+This script will:
+- Start all services
+- Test API health
+- Upload the test CSV file
+- Monitor import progress
+- Verify products were imported correctly
+
+#### Manual Testing
+
+Upload the provided `test_data.csv` file to test the import functionality:
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/upload/csv" \
+  -H "accept: application/json" \
+  -H "Content-Type: multipart/form-data" \
+  -F "file=@test_data.csv"
+```
+
+## Configuration
+
+Environment variables:
+- `DATABASE_URL`: Database connection string (default: SQLite)
+- `REDIS_URL`: Redis connection string (default: redis://localhost:6379/0)
+
+## Production Deployment
+
+1. Use PostgreSQL instead of SQLite
+2. Configure Redis cluster for high availability
+3. Set up multiple Celery workers
+4. Use a reverse proxy (nginx) for the API
+5. Implement proper monitoring and logging
+
+## Key Design Decisions
+
+- **Async-first**: All long operations are asynchronous
+- **Database as source of truth**: Progress stored in DB, not memory
+- **Idempotent imports**: SKU-based upsert prevents duplicates
+- **Streaming processing**: CSV files processed in batches to manage memory
+- **SSE for progress**: Simple, one-way real-time updates
+
+This system demonstrates production-level backend engineering with proper separation of concerns, scalability considerations, and robust error handling.
