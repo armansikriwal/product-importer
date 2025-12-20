@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import Optional
+import threading
 from ..database import get_db
 from ..crud import product as product_crud
 from ..schemas.product import ProductCreate, ProductUpdate, Product, ProductList
@@ -58,8 +59,28 @@ async def get_product(product_id: str, db: Session = Depends(get_db)):
 async def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     """
     Create a new product. If a product with the same SKU exists, it will be updated.
+    Triggers webhooks for product.created events.
     """
-    return product_crud.create_product(db=db, product=product)
+    db_product = product_crud.create_product(db=db, product=product)
+
+    # Trigger webhooks for product creation in a separate thread
+    webhook_payload = {
+        "event": "product.created",
+        "product_id": str(db_product.id),
+        "sku": db_product.sku,
+        "name": db_product.name,
+        "timestamp": db_product.created_at.isoformat()
+    }
+
+    # Import here to avoid circular imports and run in thread
+    def trigger_webhooks():
+        from .webhooks import trigger_webhooks_background
+        trigger_webhooks_background("product.created", webhook_payload)
+
+    thread = threading.Thread(target=trigger_webhooks, daemon=True)
+    thread.start()
+
+    return db_product
 
 @router.put("/products/{product_id}", response_model=Product)
 async def update_product(
