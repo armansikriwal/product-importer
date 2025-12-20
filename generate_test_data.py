@@ -4,12 +4,7 @@ Script to generate test CSV files with random product data.
 """
 import csv
 import random
-import string
-from faker import Faker
 import os
-
-# Initialize Faker for realistic data
-fake = Faker()
 
 def generate_product_data(num_rows):
     """Generate random product data."""
@@ -21,38 +16,39 @@ def generate_product_data(num_rows):
         "Sports", "Beauty", "Toys", "Automotive", "Health", "Food"
     ]
 
+    adjectives = ["Premium", "Deluxe", "Professional", "Essential", "Classic", "Modern", "Advanced", "Compact"]
+    product_types = {
+        "Electronics": ["Laptop", "Phone", "Tablet", "Headphones", "Camera", "Speaker", "Monitor", "Keyboard"],
+        "Clothing": ["Shirt", "Pants", "Dress", "Jacket", "Shoes", "Hat", "Socks", "Gloves"],
+        "Books": ["Novel", "Textbook", "Guide", "Manual", "Biography", "Cookbook", "Dictionary"],
+        "Home & Garden": ["Chair", "Table", "Lamp", "Plant", "Tool", "Appliance", "Decoration"],
+        "Sports": ["Ball", "Racket", "Shoes", "Jersey", "Equipment", "Gear", "Accessory"],
+        "Beauty": ["Cream", "Shampoo", "Makeup", "Perfume", "Brush", "Mirror", "Treatment"],
+        "Toys": ["Doll", "Car", "Puzzle", "Game", "Figure", "Building Set", "Educational Toy"],
+        "Automotive": ["Part", "Accessory", "Tool", "Cleaner", "Cover", "Light", "Sensor"],
+        "Health": ["Supplement", "Equipment", "Monitor", "Bandage", "Cream", "Device"],
+        "Food": ["Snack", "Beverage", "Ingredient", "Mix", "Sauce", "Seasoning"]
+    }
+
+    description_templates = [
+        "High-quality product perfect for everyday use.",
+        "Premium product with advanced features.",
+        "Professional-grade product designed for optimal performance.",
+        "Essential product that meets all your daily needs.",
+        "Modern product featuring the latest technology and design."
+    ]
+
     for i in range(num_rows):
         # Generate SKU
         sku = f"PROD-{str(i+1).zfill(6)}"
 
         # Generate product name
         category = random.choice(categories)
-        adjectives = ["Premium", "Deluxe", "Professional", "Essential", "Classic", "Modern", "Advanced", "Compact"]
-        product_types = {
-            "Electronics": ["Laptop", "Phone", "Tablet", "Headphones", "Camera", "Speaker", "Monitor", "Keyboard"],
-            "Clothing": ["Shirt", "Pants", "Dress", "Jacket", "Shoes", "Hat", "Socks", "Gloves"],
-            "Books": ["Novel", "Textbook", "Guide", "Manual", "Biography", "Cookbook", "Dictionary"],
-            "Home & Garden": ["Chair", "Table", "Lamp", "Plant", "Tool", "Appliance", "Decoration"],
-            "Sports": ["Ball", "Racket", "Shoes", "Jersey", "Equipment", "Gear", "Accessory"],
-            "Beauty": ["Cream", "Shampoo", "Makeup", "Perfume", "Brush", "Mirror", "Treatment"],
-            "Toys": ["Doll", "Car", "Puzzle", "Game", "Figure", "Building Set", "Educational Toy"],
-            "Automotive": ["Part", "Accessory", "Tool", "Cleaner", "Cover", "Light", "Sensor"],
-            "Health": ["Supplement", "Equipment", "Monitor", "Bandage", "Cream", "Device"],
-            "Food": ["Snack", "Beverage", "Ingredient", "Mix", "Sauce", "Seasoning"]
-        }
-
         product_type = random.choice(product_types[category])
         adjective = random.choice(adjectives)
         name = f"{adjective} {product_type}"
 
         # Generate description
-        description_templates = [
-            f"High-quality {product_type.lower()} perfect for {random.choice(['home', 'office', 'travel', 'sports', 'everyday use'])}.",
-            f"Premium {adjective.lower()} {product_type.lower()} with advanced features.",
-            f"Professional-grade {product_type.lower()} designed for optimal performance.",
-            f"Essential {product_type.lower()} that meets all your {random.choice(['daily', 'professional', 'recreational'])} needs.",
-            f"Modern {product_type.lower()} featuring the latest technology and design."
-        ]
         description = random.choice(description_templates)
 
         # Generate price (between $1 and $9999)
@@ -84,35 +80,31 @@ def write_csv_file(filename, data):
 
 def main():
     """Generate test CSV files."""
-    sizes = [1000, 10000, 100000]
-
-    print("Generating test CSV files...")
+    print("Generating 10k test CSV file...")
     print("=" * 50)
 
-    for size in sizes:
-        filename = f"test_data_{size}.csv"
-        print(f"\nGenerating {filename}...")
+    # Generate 10k entries
+    filename = "test_10k.csv"
+    print(f"\nGenerating {filename}...")
 
-        # Generate data
-        data = generate_product_data(size)
+    # Generate data
+    data = generate_product_data(10000)
 
-        # Write to file
-        write_csv_file(filename, data)
+    # Write to file
+    write_csv_file(filename, data)
 
-        # Show sample
-        print("Sample data:")
-        for i, row in enumerate(data[:3]):
-            print(f"  {i+1}. SKU: {row['sku']}, Name: {row['name']}, Price: ${row['price']}")
+    # Show sample
+    print("Sample data:")
+    for i, row in enumerate(data[:3]):
+        print(f"  {i+1}. SKU: {row['sku']}, Name: {row['name']}, Price: ${row['price']}")
 
-        print(f"  ... and {len(data) - 3} more rows")
+    print(f"  ... and {len(data) - 3} more rows")
 
     print("\n" + "=" * 50)
-    print("All CSV files generated successfully!")
-    print("\nFiles created:")
-    for size in sizes:
-        filename = f"test_data_{size}.csv"
-        file_size = os.path.getsize(filename)
-        print(f"  - {filename}: {len(open(filename).readlines())-1:,} rows ({file_size:,} bytes)")
+    print("CSV file generated successfully!")
+    print("\nFile created:")
+    file_size = os.path.getsize(filename)
+    print(f"  - {filename}: {len(data):,} rows ({file_size:,} bytes)")
 
 if __name__ == "__main__":
     main()

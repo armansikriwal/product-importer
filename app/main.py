@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 import os
 import logging
 
-from .routers import products, upload, jobs
+from .routers import products, upload, jobs, webhooks
 from .database import engine
 from .models.base import Base
 
@@ -58,6 +58,7 @@ app.add_middleware(
 app.include_router(products.router, prefix="/api/v1", tags=["products"])
 app.include_router(jobs.router, prefix="/api/v1", tags=["jobs"])
 app.include_router(upload.router, prefix="/api/v1", tags=["upload"])
+app.include_router(webhooks.router, prefix="/api/v1", tags=["webhooks"])
 
 @app.get("/api")
 async def api_root():

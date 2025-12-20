@@ -610,6 +610,9 @@
                     <li class="nav-item">
                         <a class="nav-link" href="#products" onclick="scrollToSection('products-section')">Products</a>
                     </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#webhooks" onclick="scrollToSection('webhooks-section')">Webhooks</a>
+                    </li>
                 </ul>
             </div>
         </div>
@@ -725,6 +728,65 @@
                 </nav>
             </div>
         </div>
+
+        <!-- Webhooks Section -->
+        <div id="webhooks-section" class="mb-5">
+            <div class="page-header">
+                <h1 class="page-title">Webhooks</h1>
+                <p class="page-subtitle">Configure webhooks to receive notifications about import events</p>
+            </div>
+
+            <div class="action-bar">
+                <div class="action-bar-left">
+                    <select id="event-filter" class="form-control" style="width: 200px; margin-right: 10px;">
+                        <option value="">All Events</option>
+                        <option value="product.created">Product Created</option>
+                        <option value="import.completed">Import Completed</option>
+                        <option value="import.failed">Import Failed</option>
+                    </select>
+                    <div class="form-check" style="margin-left: 10px;">
+                        <input class="form-check-input" type="checkbox" id="enabled-only-filter">
+                        <label class="form-check-label">
+                            Enabled Only
+                        </label>
+                    </div>
+                </div>
+                <div class="action-bar-right">
+                    <button id="refresh-webhooks-btn" class="btn btn-outline-secondary">
+                        <i class="fas fa-sync-alt"></i>
+                        Refresh
+                    </button>
+                    <button id="add-webhook-btn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i>
+                        Add Webhook
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>URL</th>
+                            <th>Event Type</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="webhooks-table-body">
+                        <!-- Webhooks will be populated here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-center mt-4">
+                <nav id="webhooks-pagination-nav">
+                    <!-- Pagination will be populated here -->
+                </nav>
+            </div>
+        </div>
     </div>
 
     <!-- Footer -->
@@ -795,6 +857,74 @@
         </div>
     </div>
 
+    <!-- Webhook Modal -->
+    <div class="modal fade" id="webhookModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="webhookModalTitle">Add Webhook</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="webhook-form">
+                        <div class="mb-3">
+                            <label class="form-label">URL</label>
+                            <input type="url" class="form-control" id="webhook-url" placeholder="https://example.com/webhook" required>
+                            <div class="form-text">The URL that will receive webhook notifications</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Event Type</label>
+                            <select class="form-control" id="webhook-event-type" required>
+                                <option value="product.created">Product Created</option>
+                                <option value="import.completed">Import Completed</option>
+                                <option value="import.failed">Import Failed</option>
+                            </select>
+                            <div class="form-text">The type of event to trigger this webhook</div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="webhook-enabled" checked>
+                                <label class="form-check-label">
+                                    Enabled
+                                </label>
+                            </div>
+                            <div class="form-text">Whether this webhook is active</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="save-webhook-btn">Save Webhook</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Test Webhook Modal -->
+    <div class="modal fade" id="testWebhookModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Test Webhook</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="test-webhook-results">
+                        <div class="text-center">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Testing...</span>
+                            </div>
+                            <p class="mt-2">Sending test webhook...</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 
@@ -828,7 +958,9 @@
         // Initialize
         document.addEventListener('DOMContentLoaded', function() {
             setupEventListeners();
+            setupWebhookEventListeners();
             loadProducts();
+            loadWebhooks();
         });
 
         // Setup event listeners
@@ -1423,6 +1555,333 @@
                     alert.remove();
                 }
             }, 5000);
+        }
+
+        // ===== WEBHOOK MANAGEMENT FUNCTIONS =====
+
+        let currentWebhookPage = 1;
+        let currentEventFilter = '';
+        let currentEnabledOnly = false;
+
+        // Setup webhook event listeners
+        function setupWebhookEventListeners() {
+            // Add webhook button
+            document.getElementById('add-webhook-btn').addEventListener('click', () => openWebhookModal());
+
+            // Refresh webhooks button
+            document.getElementById('refresh-webhooks-btn').addEventListener('click', () => loadWebhooks());
+
+            // Event filter change
+            document.getElementById('event-filter').addEventListener('change', (e) => {
+                currentEventFilter = e.target.value;
+                loadWebhooks(1);
+            });
+
+            // Enabled only filter change
+            document.getElementById('enabled-only-filter').addEventListener('change', (e) => {
+                currentEnabledOnly = e.target.checked;
+                loadWebhooks(1);
+            });
+
+            // Save webhook button
+            document.getElementById('save-webhook-btn').addEventListener('click', saveWebhook);
+        }
+
+        // Load webhooks with pagination and filters
+        async function loadWebhooks(page = 1) {
+            try {
+                currentWebhookPage = page;
+
+                const params = new URLSearchParams({
+                    page: page,
+                    page_size: 20,
+                    event_type: currentEventFilter,
+                    enabled_only: currentEnabledOnly
+                });
+
+                const response = await fetch(`${API_BASE}/api/v1/webhooks?${params}`);
+                const data = await response.json();
+
+                renderWebhooks(data.items);
+                renderWebhookPagination(data);
+
+            } catch (error) {
+                console.error('Error loading webhooks:', error);
+                showAlert('Failed to load webhooks', 'danger');
+            }
+        }
+
+        // Render webhooks table
+        function renderWebhooks(webhooks) {
+            const tbody = document.getElementById('webhooks-table-body');
+            tbody.innerHTML = '';
+
+            if (webhooks.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            <i class="fas fa-webhook fa-2x mb-2"></i><br>
+                            No webhooks configured
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            webhooks.forEach(webhook => {
+                const row = document.createElement('tr');
+                row.className = 'fade-in';
+
+                const createdDate = new Date(webhook.created_at).toLocaleDateString();
+
+                row.innerHTML = `
+                    <td class="small">${webhook.id.substring(0, 8)}...</td>
+                    <td class="small">
+                        <a href="${webhook.url}" target="_blank" class="text-truncate d-inline-block" style="max-width: 300px;">
+                            ${webhook.url}
+                        </a>
+                    </td>
+                    <td>
+                        <span class="badge bg-info">${webhook.event_type}</span>
+                    </td>
+                    <td>
+                        <span class="badge ${webhook.enabled ? 'bg-success' : 'bg-secondary'}">
+                            ${webhook.enabled ? 'Enabled' : 'Disabled'}
+                        </span>
+                    </td>
+                    <td class="small">${createdDate}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="editWebhook('${webhook.id}')" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-success me-1" onclick="testWebhook('${webhook.id}')" title="Test">
+                            <i class="fas fa-play"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteWebhook('${webhook.id}')" title="Delete">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+
+                tbody.appendChild(row);
+            });
+        }
+
+        // Render webhook pagination
+        function renderWebhookPagination(data) {
+            const totalPages = data.total_pages;
+            const nav = document.getElementById('webhooks-pagination-nav');
+
+            if (totalPages <= 1) {
+                nav.innerHTML = '';
+                return;
+            }
+
+            let paginationHtml = '<ul class="pagination pagination-sm justify-content-center mb-0">';
+
+            // Previous button
+            paginationHtml += `
+                <li class="page-item ${data.page <= 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadWebhooks(${data.page - 1})">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
+                </li>
+            `;
+
+            // Page numbers
+            const startPage = Math.max(1, data.page - 2);
+            const endPage = Math.min(totalPages, data.page + 2);
+
+            for (let i = startPage; i <= endPage; i++) {
+                paginationHtml += `
+                    <li class="page-item ${i === data.page ? 'active' : ''}">
+                        <a class="page-link" href="#" onclick="loadWebhooks(${i})">${i}</a>
+                    </li>
+                `;
+            }
+
+            // Next button
+            paginationHtml += `
+                <li class="page-item ${data.page >= totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" onclick="loadWebhooks(${data.page + 1})">
+                        <i class="fas fa-chevron-right"></i>
+                    </a>
+                </li>
+            `;
+
+            paginationHtml += '</ul>';
+            nav.innerHTML = paginationHtml;
+        }
+
+        // Open webhook modal for adding
+        function openWebhookModal(webhookId = null) {
+            const modal = new bootstrap.Modal(document.getElementById('webhookModal'));
+            const modalTitle = document.getElementById('webhookModalTitle');
+            const saveBtn = document.getElementById('save-webhook-btn');
+
+            // Reset form
+            document.getElementById('webhook-form').reset();
+
+            if (webhookId) {
+                // Edit mode
+                modalTitle.textContent = 'Edit Webhook';
+                saveBtn.textContent = 'Update Webhook';
+                saveBtn.dataset.mode = 'edit';
+                saveBtn.dataset.webhookId = webhookId;
+
+                // Load webhook data
+                loadWebhookForEdit(webhookId);
+            } else {
+                // Add mode
+                modalTitle.textContent = 'Add Webhook';
+                saveBtn.textContent = 'Save Webhook';
+                saveBtn.dataset.mode = 'add';
+                delete saveBtn.dataset.webhookId;
+            }
+
+            modal.show();
+        }
+
+        // Load webhook data for editing
+        async function loadWebhookForEdit(webhookId) {
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/webhooks/${webhookId}`);
+                const webhook = await response.json();
+
+                document.getElementById('webhook-url').value = webhook.url;
+                document.getElementById('webhook-event-type').value = webhook.event_type;
+                document.getElementById('webhook-enabled').checked = webhook.enabled;
+
+            } catch (error) {
+                console.error('Error loading webhook:', error);
+                showAlert('Failed to load webhook details', 'danger');
+            }
+        }
+
+        // Save webhook (create or update)
+        async function saveWebhook() {
+            const saveBtn = document.getElementById('save-webhook-btn');
+            const isEdit = saveBtn.dataset.mode === 'edit';
+            const webhookId = saveBtn.dataset.webhookId;
+
+            const webhookData = {
+                url: document.getElementById('webhook-url').value,
+                event_type: document.getElementById('webhook-event-type').value,
+                enabled: document.getElementById('webhook-enabled').checked
+            };
+
+            try {
+                let response;
+                if (isEdit) {
+                    // Update existing webhook
+                    response = await fetch(`${API_BASE}/api/v1/webhooks/${webhookId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(webhookData)
+                    });
+                } else {
+                    // Create new webhook
+                    response = await fetch(`${API_BASE}/api/v1/webhooks`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(webhookData)
+                    });
+                }
+
+                if (response.ok) {
+                    const message = isEdit ? 'Webhook updated successfully' : 'Webhook created successfully';
+                    showAlert(message, 'success');
+
+                    // Close modal and refresh list
+                    bootstrap.Modal.getInstance(document.getElementById('webhookModal')).hide();
+                    loadWebhooks();
+                } else {
+                    throw new Error('Save failed');
+                }
+
+            } catch (error) {
+                console.error('Save error:', error);
+                showAlert('Failed to save webhook', 'danger');
+            }
+        }
+
+        // Test webhook
+        async function testWebhook(webhookId) {
+            const modal = new bootstrap.Modal(document.getElementById('testWebhookModal'));
+            const resultsDiv = document.getElementById('test-webhook-results');
+
+            // Show loading state
+            resultsDiv.innerHTML = `
+                <div class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Testing...</span>
+                    </div>
+                    <p class="mt-2">Sending test webhook...</p>
+                </div>
+            `;
+
+            modal.show();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/webhooks/test/${webhookId}`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    resultsDiv.innerHTML = `
+                        <div class="alert alert-success">
+                            <h6><i class="fas fa-check-circle me-2"></i>Test Successful</h6>
+                            <p class="mb-0">Webhook test sent successfully. Check your webhook endpoint for the test payload.</p>
+                        </div>
+                    `;
+                } else {
+                    const errorData = await response.json();
+                    resultsDiv.innerHTML = `
+                        <div class="alert alert-danger">
+                            <h6><i class="fas fa-times-circle me-2"></i>Test Failed</h6>
+                            <p class="mb-0">${errorData.detail || 'Unknown error occurred'}</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Test error:', error);
+                resultsDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <h6><i class="fas fa-times-circle me-2"></i>Test Failed</h6>
+                        <p class="mb-0">Failed to test webhook: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Delete webhook
+        async function deleteWebhook(webhookId) {
+            if (!confirm('Are you sure you want to delete this webhook? This action cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/webhooks/${webhookId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showAlert('Webhook deleted successfully', 'success');
+                    loadWebhooks();
+                } else {
+                    throw new Error('Delete failed');
+                }
+
+            } catch (error) {
+                console.error('Delete error:', error);
+                showAlert('Failed to delete webhook', 'danger');
+            }
+        }
+
+        // Edit webhook (alias for opening modal in edit mode)
+        function editWebhook(webhookId) {
+            openWebhookModal(webhookId);
         }
     </script>
 </body>
