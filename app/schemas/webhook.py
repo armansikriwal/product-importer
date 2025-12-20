@@ -1,6 +1,7 @@
 from pydantic import BaseModel, HttpUrl, field_serializer, model_serializer
 from typing import Optional
 from datetime import datetime
+from uuid import UUID
 
 class WebhookBase(BaseModel):
     url: HttpUrl
@@ -19,12 +20,15 @@ class Webhook(WebhookBase):
     id: str
     created_at: datetime
 
+    @field_serializer('id')
+    def serialize_id(self, value):
+        """Convert UUID to string for JSON serialization"""
+        if isinstance(value, UUID):
+            return str(value)
+        return value
+
     class Config:
         from_attributes = True
-        # Map SQLAlchemy id field to Pydantic id field using id_str property
-        @staticmethod
-        def model_rebuild():
-            Webhook.model_fields['id'].alias = 'id_str'
 
 class WebhookResponse(BaseModel):
     id: str
