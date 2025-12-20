@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Importer</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/ws.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .slide-up { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-area:hover {
+            border-color: #4299e1;
+            background-color: #ebf8ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #4299e1;
+            background-color: #ebf8ff;
+        }
+
+        .checkbox:checked + .checkmark {
+            background-color: #4299e1;
+        }
+
+        .checkbox:checked + .checkmark::after {
+            display: block;
+        }
+
+        .checkmark::after {
+            content: "";
+            position: absolute;
+            display: none;
+            left: 6px;
+            top: 2px;
+            width: 6px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0 flex items-center">
+                        <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center mr-3">
+                            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                        </div>
+                        <h1 class="text-xl font-bold text-gray-900">Product Importer</h1>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="#upload" class="text-blue-600 hover:text-blue-800 px-3 py-2 rounded-md text-sm font-medium">Upload</a>
+                    <a href="#products" class="text-gray-600 hover:text-gray-800 px-3 py-2 rounded-md text-sm font-medium">Products</a>
+                    <a href="#jobs" class="text-gray-600 hover:text-gray-800 px-3 py-2 rounded-md text-sm font-medium">Jobs</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Upload Section -->
+        <div id="upload" class="bg-white rounded-lg shadow-md p-6 mb-8 fade-in">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">CSV Import</h2>
+                <p class="text-gray-600">Upload a CSV file to import products. The system supports large files with real-time progress tracking.</p>
+            </div>
+
+            <div class="upload-area p-8 text-center" id="uploadArea">
+                <div class="mb-4">
+                    <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                        <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                </div>
+                <div class="mb-4">
+                    <p class="text-lg font-medium text-gray-900 mb-1">Drop your CSV file here, or click to browse</p>
+                    <p class="text-sm text-gray-500">Supports files up to 50MB</p>
+                </div>
+                <input type="file" id="fileInput" accept=".csv" class="hidden">
+                <button type="button" onclick="document.getElementById('fileInput').click()"
+                        class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition duration-200">
+                    Choose File
+                </button>
+            </div>
+
+            <div id="uploadProgress" class="hidden mt-6">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-gray-700">Uploading...</span>
+                    <span class="text-sm text-gray-500" id="uploadPercent">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div class="bg-blue-600 h-2 rounded-full progress-bar" id="uploadBar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="importStatus" class="hidden mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+                        </svg>
+                    </div>
+                    <div class="ml-3">
+                        <p class="text-sm text-blue-800" id="statusMessage">Initializing import...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Products Section -->
+        <div id="products" class="bg-white rounded-lg shadow-md p-6 mb-8 fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-900 mb-2">Products</h2>
+                    <p class="text-gray-600">Manage your imported products with search and filtering capabilities.</p>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="refreshBtn" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-200">
+                        Refresh
+                    </button>
+                    <button id="deleteSelectedBtn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition duration-200 hidden">
+                        Delete Selected
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                    <input type="text" id="searchInput" placeholder="Search products..."
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <select id="activeFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">All Status</option>
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+                <div>
+                    <select id="sortBy" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="name">Sort by Name</option>
+                        <option value="sku">Sort by SKU</option>
+                        <option value="price">Sort by Price</option>
+                        <option value="created_at">Sort by Date</option>
+                    </select>
+                </div>
+                <div>
+                    <button id="applyFiltersBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition duration-200">
+                        Apply Filters
+                    </button>
+                </div>
+            </div>
+
+            <!-- Products Table -->
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <input type="checkbox" id="selectAll" class="checkbox h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTableBody" class="bg-white divide-y divide-gray-200">
+                        <!-- Products will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="mt-6 flex items-center justify-between">
+                <div class="text-sm text-gray-700">
+                    <span id="paginationInfo">Showing 0 to 0 of 0 results</span>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="prevPageBtn" class="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        Previous
+                    </button>
+                    <span id="currentPage" class="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-blue-50">1</span>
+                    <button id="nextPageBtn" class="px-3 py-1 border border-gray-300 rounded-md text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        Next
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loading indicator -->
+            <div id="loadingIndicator" class="mt-6 text-center text-gray-500 hidden">
+                <div class="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                <span class="ml-2">Loading...</span>
+            </div>
+        </div>
+
+        <!-- Jobs Section -->
+        <div id="jobs" class="bg-white rounded-lg shadow-md p-6 fade-in">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Import Jobs</h2>
+                <p class="text-gray-600">Monitor the status of your CSV import jobs with real-time progress updates.</p>
+            </div>
+
+            <div id="jobsList" class="space-y-4">
+                <!-- Jobs will be loaded here -->
+            </div>
+
+            <div id="noJobsMessage" class="text-center py-8 text-gray-500">
+                <svg class="mx-auto h-12 w-12 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 48 48">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <p>No import jobs yet. Upload a CSV file to get started.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success/Error Messages -->
+    <div id="messageContainer" class="fixed top-4 right-4 z-50 hidden">
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded shadow-lg" id="successMessage">
+            <div class="flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                </svg>
+                <span id="successText">Operation completed successfully!</span>
+            </div>
+        </div>
+
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded shadow-lg hidden" id="errorMessage">
+            <div class="flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+                </svg>
+                <span id="errorText">An error occurred!</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentPage = 1;
+        let currentSearch = '';
+        let currentActiveFilter = '';
+        let selectedProducts = new Set();
+        let currentJobId = null;
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeEventListeners();
+            loadProducts();
+            loadJobs();
+        });
+
+        function initializeEventListeners() {
+            // File upload
+            const fileInput = document.getElementById('fileInput');
+            const uploadArea = document.getElementById('uploadArea');
+
+            fileInput.addEventListener('change', handleFileSelect);
+            uploadArea.addEventListener('dragover', handleDragOver);
+            uploadArea.addEventListener('dragleave', handleDragLeave);
+            uploadArea.addEventListener('drop', handleFileDrop);
+
+            // Products
+            document.getElementById('refreshBtn').addEventListener('click', loadProducts);
+            document.getElementById('applyFiltersBtn').addEventListener('click', applyFilters);
+            document.getElementById('selectAll').addEventListener('change', toggleSelectAll);
+            document.getElementById('deleteSelectedBtn').addEventListener('click', deleteSelectedProducts);
+            document.getElementById('prevPageBtn').addEventListener('click', () => changePage(currentPage - 1));
+            document.getElementById('nextPageBtn').addEventListener('click', () => changePage(currentPage + 1));
+
+            // Search on Enter
+            document.getElementById('searchInput').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    applyFilters();
+                }
+            });
+        }
+
+        // File upload functions
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                uploadFile(file);
+            }
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            event.currentTarget.classList.add('dragover');
+        }
+
+        function handleDragLeave(event) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('dragover');
+        }
+
+        function handleFileDrop(event) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('dragover');
+
+            const file = event.dataTransfer.files[0];
+            if (file && file.name.endsWith('.csv')) {
+                uploadFile(file);
+            } else {
+                showError('Please select a valid CSV file.');
+            }
+        }
+
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Show upload progress
+            document.getElementById('uploadProgress').classList.remove('hidden');
+            const uploadBar = document.getElementById('uploadBar');
+            const uploadPercent = document.getElementById('uploadPercent');
+
+            try {
+                const response = await fetch('/api/v1/upload/csv', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    currentJobId = result.job_id;
+                    showSuccess('File uploaded successfully! Processing started.');
+
+                    // Start monitoring progress
+                    monitorJobProgress(result.job_id);
+                } else {
+                    const error = await response.json();
+                    showError(error.detail || 'Upload failed');
+                }
+            } catch (error) {
+                showError('Upload failed: ' + error.message);
+            } finally {
+                document.getElementById('uploadProgress').classList.add('hidden');
+                uploadBar.style.width = '0%';
+                uploadPercent.textContent = '0%';
+            }
+        }
+
+        function monitorJobProgress(jobId) {
+            const statusDiv = document.getElementById('importStatus');
+            const statusMessage = document.getElementById('statusMessage');
+            statusDiv.classList.remove('hidden');
+
+            // Use SSE to monitor progress
+            const eventSource = new EventSource(`/api/v1/jobs/${jobId}/events`);
+
+            eventSource.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+
+                if (data.error) {
+                    statusMessage.textContent = `Error: ${data.error}`;
+                    statusDiv.className = 'mt-6 p-4 bg-red-50 border border-red-200 rounded-lg';
+                    eventSource.close();
+                    return;
+                }
+
+                let message = `Status: ${data.status}`;
+                if (data.total_rows) {
+                    message += ` | Processed: ${data.processed_rows}/${data.total_rows}`;
+                    if (data.percentage !== null) {
+                        message += ` (${data.percentage}%)`;
+                    }
+                }
+
+                if (data.message) {
+                    message += ` | ${data.message}`;
+                }
+
+                statusMessage.textContent = message;
+
+                if (data.status === 'completed') {
+                    statusDiv.className = 'mt-6 p-4 bg-green-50 border border-green-200 rounded-lg';
+                    statusMessage.textContent = `✅ Import completed! Processed ${data.total_rows} products.`;
+                    eventSource.close();
+                    loadProducts(); // Refresh products list
+                    loadJobs(); // Refresh jobs list
+                } else if (data.status === 'failed') {
+                    statusDiv.className = 'mt-6 p-4 bg-red-50 border border-red-200 rounded-lg';
+                    eventSource.close();
+                }
+            };
+
+            eventSource.onerror = function() {
+                statusMessage.textContent = 'Connection lost. Please refresh to check status.';
+                eventSource.close();
+            };
+        }
+
+        // Products functions
+        async function loadProducts() {
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            loadingIndicator.classList.remove('hidden');
+
+            try {
+                const params = new URLSearchParams({
+                    page: currentPage,
+                    page_size: 50,
+                    search: currentSearch,
+                    active_only: currentActiveFilter === 'true'
+                });
+
+                const response = await fetch(`/api/v1/products?${params}`);
+                const data = await response.json();
+
+                renderProducts(data);
+                updatePagination(data);
+            } catch (error) {
+                showError('Failed to load products: ' + error.message);
+            } finally {
+                loadingIndicator.classList.add('hidden');
+            }
+        }
+
+        function renderProducts(data) {
+            const tbody = document.getElementById('productsTableBody');
+            tbody.innerHTML = '';
+
+            if (data.items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                            <svg class="mx-auto h-12 w-12 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 48 48">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <p>No products found. Upload a CSV file to get started.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            data.items.forEach(product => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+
+                const statusClass = product.active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                const statusText = product.active ? 'Active' : 'Inactive';
+
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <input type="checkbox" class="checkbox h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded product-checkbox" data-id="${product.id}">
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${product.sku}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${product.name}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">$${product.price?.toFixed(2) || 'N/A'}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusClass}">${statusText}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <button class="text-blue-600 hover:text-blue-900 mr-3 edit-btn" data-id="${product.id}">Edit</button>
+                        <button class="text-red-600 hover:text-red-900 delete-btn" data-id="${product.id}">Delete</button>
+                    </td>
+                `;
+
+                // Add event listeners
+                row.querySelector('.product-checkbox').addEventListener('change', updateSelectedCount);
+                row.querySelector('.delete-btn').addEventListener('click', () => deleteProduct(product.id));
+
+                tbody.appendChild(row);
+            });
+        }
+
+        function updatePagination(data) {
+            const paginationInfo = document.getElementById('paginationInfo');
+            const currentPageSpan = document.getElementById('currentPage');
+            const prevBtn = document.getElementById('prevPageBtn');
+            const nextBtn = document.getElementById('nextPageBtn');
+
+            const start = (data.page - 1) * data.page_size + 1;
+            const end = Math.min(data.page * data.page_size, data.total);
+            paginationInfo.textContent = `Showing ${start} to ${end} of ${data.total} results`;
+
+            currentPageSpan.textContent = data.page;
+            prevBtn.disabled = data.page <= 1;
+            nextBtn.disabled = data.page >= data.total_pages;
+        }
+
+        function changePage(page) {
+            currentPage = page;
+            loadProducts();
+        }
+
+        function applyFilters() {
+            currentPage = 1;
+            currentSearch = document.getElementById('searchInput').value;
+            currentActiveFilter = document.getElementById('activeFilter').value;
+            loadProducts();
+        }
+
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const checkboxes = document.querySelectorAll('.product-checkbox');
+
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = selectAllCheckbox.checked;
+            });
+
+            updateSelectedCount();
+        }
+
+        function updateSelectedCount() {
+            const checkboxes = document.querySelectorAll('.product-checkbox:checked');
+            selectedProducts.clear();
+
+            checkboxes.forEach(checkbox => {
+                selectedProducts.add(checkbox.dataset.id);
+            });
+
+            const deleteBtn = document.getElementById('deleteSelectedBtn');
+            if (selectedProducts.size > 0) {
+                deleteBtn.classList.remove('hidden');
+                deleteBtn.textContent = `Delete Selected (${selectedProducts.size})`;
+            } else {
+                deleteBtn.classList.add('hidden');
+            }
+        }
+
+        async function deleteProduct(productId) {
+            if (!confirm('Are you sure you want to delete this product?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/v1/products/${productId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showSuccess('Product deleted successfully');
+                    loadProducts();
+                } else {
+                    const error = await response.json();
+                    showError(error.detail || 'Failed to delete product');
+                }
+            } catch (error) {
+                showError('Failed to delete product: ' + error.message);
+            }
+        }
+
+        async function deleteSelectedProducts() {
+            if (selectedProducts.size === 0) {
+                return;
+            }
+
+            if (!confirm(`Are you sure you want to delete ${selectedProducts.size} products?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/v1/products', {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showSuccess(`${selectedProducts.size} products deleted successfully`);
+                    selectedProducts.clear();
+                    document.getElementById('deleteSelectedBtn').classList.add('hidden');
+                    loadProducts();
+                } else {
+                    const error = await response.json();
+                    showError(error.detail || 'Failed to delete products');
+                }
+            } catch (error) {
+                showError('Failed to delete products: ' + error.message);
+            }
+        }
+
+        // Jobs functions
+        async function loadJobs() {
+            try {
+                // For demo purposes, we'll show recent jobs
+                // In a real app, you'd have an endpoint to list jobs
+                const jobsList = document.getElementById('jobsList');
+                const noJobsMessage = document.getElementById('noJobsMessage');
+
+                if (currentJobId) {
+                    noJobsMessage.classList.add('hidden');
+                    // Job will be shown via progress monitoring
+                } else {
+                    noJobsMessage.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Failed to load jobs:', error);
+            }
+        }
+
+        // Utility functions
+        function showSuccess(message) {
+            const container = document.getElementById('messageContainer');
+            const successDiv = document.getElementById('successMessage');
+            const errorDiv = document.getElementById('errorMessage');
+            const successText = document.getElementById('successText');
+
+            successText.textContent = message;
+            successDiv.classList.remove('hidden');
+            errorDiv.classList.add('hidden');
+            container.classList.remove('hidden');
+
+            setTimeout(() => {
+                container.classList.add('hidden');
+            }, 5000);
+        }
+
+        function showError(message) {
+            const container = document.getElementById('messageContainer');
+            const successDiv = document.getElementById('successMessage');
+            const errorDiv = document.getElementById('errorMessage');
+            const errorText = document.getElementById('errorText');
+
+            errorText.textContent = message;
+            errorDiv.classList.remove('hidden');
+            successDiv.classList.add('hidden');
+            container.classList.remove('hidden');
+
+            setTimeout(() => {
+                container.classList.add('hidden');
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
