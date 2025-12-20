@@ -1,8 +1,8 @@
 from sqlalchemy.orm import Session
-from .models.base import SessionLocal
+from .models.base import SessionLocal, engine
 
 def get_db() -> Session:
-    db = SessionLocal()
+    db = SessionLocal()()
     try:
         yield db
     finally:

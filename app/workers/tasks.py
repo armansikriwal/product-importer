@@ -17,7 +17,7 @@ def process_csv_import(self, job_id: str, file_path: str):
     Multiple imports can run concurrently.
     """
     logger.info(f"Starting import job {job_id} for file {file_path}")
-    db = SessionLocal()
+    db = SessionLocal()()
     try:
         # Update status to parsing
         logger.info(f"Job {job_id}: Setting status to parsing")
