@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import Optional
-import threading
+import asyncio
 from ..database import get_db
 from ..crud import product as product_crud
 from ..schemas.product import ProductCreate, ProductUpdate, Product, ProductList
@@ -18,19 +18,15 @@ async def get_products(
 ):
     """
     Get paginated list of products with optional search and filtering.
+    Optimized to reduce database round trips.
     """
     skip = (page - 1) * page_size
 
-    products = product_crud.get_products(
+    # Use optimized function that gets both data and count in one go
+    products, total = product_crud.get_products_and_count(
         db=db,
         skip=skip,
         limit=page_size,
-        search=search,
-        active_only=active_only
-    )
-
-    total = product_crud.get_products_count(
-        db=db,
         search=search,
         active_only=active_only
     )
@@ -59,11 +55,11 @@ async def get_product(product_id: str, db: Session = Depends(get_db)):
 async def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     """
     Create a new product. If a product with the same SKU exists, it will be updated.
-    Triggers webhooks for product.created events.
+    Triggers webhooks for product.created events asynchronously.
     """
     db_product = product_crud.create_product(db=db, product=product)
 
-    # Trigger webhooks for product creation in a separate thread
+    # Trigger webhooks for product creation asynchronously
     webhook_payload = {
         "event": "product.created",
         "product_id": str(db_product.id),
@@ -72,9 +68,11 @@ async def create_product(product: ProductCreate, db: Session = Depends(get_db)):
         "timestamp": db_product.created_at.isoformat()
     }
 
-    # Import here to avoid circular imports and run in thread
+    # Trigger webhooks synchronously in background thread
+    from .webhooks import trigger_webhooks_background
+    import threading
+
     def trigger_webhooks():
-        from .webhooks import trigger_webhooks_background
         trigger_webhooks_background("product.created", webhook_payload)
 
     thread = threading.Thread(target=trigger_webhooks, daemon=True)

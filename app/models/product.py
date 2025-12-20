@@ -6,7 +6,7 @@ from .base import Base
 class Product(Base):
     __tablename__ = "products"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     sku = Column(String, nullable=False)
     name = Column(String, nullable=False, index=True)
     description = Column(Text)

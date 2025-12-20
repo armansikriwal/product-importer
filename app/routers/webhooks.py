@@ -2,12 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, R
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from typing import Optional
-from ..database import get_db
+from ..database import get_db, SessionLocal
 from ..crud import webhook as webhook_crud
 from ..schemas.webhook import WebhookCreate, WebhookUpdate, Webhook, WebhookList, WebhookResponse
 import httpx
 import json
 import logging
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -118,27 +119,74 @@ async def trigger_webhook(url: str, payload: dict):
     except Exception as e:
         logger.error(f"Failed to send webhook to {url}: {e}")
 
-def trigger_webhooks_background(event_type: str, payload: dict):
+async def trigger_webhooks_background_async(event_type: str, payload: dict):
     """
-    Trigger webhooks for an event in the background.
-    Creates its own database session to avoid session sharing issues.
+    Trigger webhooks for an event asynchronously.
+    More efficient than the sync version, better for production use.
     """
     from ..database import SessionLocal
 
-    print(f"🎯 WEBHOOK TRIGGER: Background webhook trigger called for event: {event_type}")
-    db = SessionLocal()
+    db = SessionLocal()()
     try:
         webhooks = webhook_crud.get_enabled_webhooks_by_event(db, event_type)
-        print(f"🎯 WEBHOOK TRIGGER: Found {len(webhooks)} enabled webhooks for event: {event_type}")
+        logger.info(f"Triggering {len(webhooks)} webhooks for event: {event_type}")
 
+        if not webhooks:
+            return
+
+        # Create tasks for concurrent webhook triggering
+        tasks = []
         for webhook in webhooks:
-            print(f"🎯 WEBHOOK TRIGGER: Triggering webhook to {webhook.url} for event {event_type}")
-            # In a real implementation, you'd use a task queue like Celery
-            # For now, we'll use asyncio.create_task for background processing
-            import asyncio
-            asyncio.create_task(trigger_webhook(str(webhook.url), payload))
+            task = trigger_webhook(str(webhook.url), payload)
+            tasks.append(task)
+
+        # Wait for all webhooks to complete (with timeout)
+        try:
+            results = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), timeout=30.0)
+            success_count = sum(1 for r in results if not isinstance(r, Exception))
+            logger.info(f"Successfully triggered {success_count}/{len(webhooks)} webhooks for event: {event_type}")
+
+            # Log failures
+            for i, result in enumerate(results):
+                if isinstance(result, Exception):
+                    logger.error(f"Webhook {webhooks[i].id} failed: {result}")
+
+        except asyncio.TimeoutError:
+            logger.warning(f"Webhook triggering timed out after 30 seconds for event: {event_type}")
+
     except Exception as e:
-        print(f"🎯 WEBHOOK TRIGGER ERROR: {e}")
+        logger.error(f"Error triggering webhooks for event {event_type}: {e}")
+    finally:
+        db.close()
+
+def trigger_webhooks_background(event_type: str, payload: dict):
+    """
+    Synchronous webhook triggering for background processing.
+    """
+    db = SessionLocal()()
+    try:
+        webhooks = webhook_crud.get_enabled_webhooks_by_event(db, event_type)
+        logger.info(f"Triggering {len(webhooks)} webhooks for event: {event_type}")
+
+        if not webhooks:
+            return
+
+        # Trigger webhooks synchronously
+        import requests
+        for webhook in webhooks:
+            try:
+                response = requests.post(
+                    str(webhook.url),
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=10.0
+                )
+                logger.info(f"Webhook sent to {webhook.url}: {response.status_code}")
+            except Exception as e:
+                logger.error(f"Failed to send webhook to {webhook.url}: {e}")
+
+    except Exception as e:
+        logger.error(f"Error triggering webhooks for event {event_type}: {e}")
     finally:
         db.close()
 
