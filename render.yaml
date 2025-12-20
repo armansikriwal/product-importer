@@ -26,10 +26,6 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
     healthCheckPath: /health
-    disk:
-      name: uploads
-      mountPath: /app/uploads
-      sizeGB: 1
 
   # Celery Worker
   - type: worker
@@ -54,7 +50,3 @@ services:
         value: "true"
       - key: PYTHONUNBUFFERED
         value: "1"
-    disk:
-      name: uploads
-      mountPath: /app/uploads
-      sizeGB: 1
