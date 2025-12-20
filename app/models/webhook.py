@@ -11,6 +11,3 @@ class Webhook(Base):
     event_type = Column(String, nullable=False)  # e.g., "product.created", "import.completed"
     enabled = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    def __repr__(self):
-        return f"<Webhook(id={self.id}, url={self.url}, event_type={self.event_type}, enabled={self.enabled})>"

@@ -1,18 +1,13 @@
 from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
+from app.models import ImportStatus
 
 class ImportJobBase(BaseModel):
-    status: str
+    status: ImportStatus
     total_rows: Optional[int] = None
-    processed_rows: Optional[int] = None
+    processed_rows: int = 0
     error_message: Optional[str] = None
-
-class ImportJobCreate(ImportJobBase):
-    pass
-
-class ImportJobUpdate(ImportJobBase):
-    pass
 
 class ImportJob(ImportJobBase):
     id: str
@@ -21,3 +16,13 @@ class ImportJob(ImportJobBase):
 
     class Config:
         from_attributes = True
+
+class ImportJobCreate(BaseModel):
+    pass  # Will be created automatically
+
+class ImportProgress(BaseModel):
+    status: str
+    processed_rows: int
+    total_rows: Optional[int] = None
+    percentage: Optional[float] = None
+    message: Optional[str] = None
