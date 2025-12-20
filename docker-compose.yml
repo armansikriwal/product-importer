@@ -1,7 +1,133 @@
 version: '3.8'
 
 services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: product_importer
+      POSTGRES_USER: product_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme123}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U product_user -d product_importer"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - product_importer
+
+  # Redis for Celery broker and cache
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - product_importer
+
+  # Database Initialization
+  db-init:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://product_user:${POSTGRES_PASSWORD:-changeme123}@postgres:5432/product_importer
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - product_importer
+    command: ["python", "init_db.py"]
+    profiles:
+      - init
+
+  # FastAPI Application
   api:
     build: .
+    environment:
+      DATABASE_URL: postgresql://product_user:${POSTGRES_PASSWORD:-changeme123}@postgres:5432/product_importer
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
     ports:
       - "8000:8000"
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - product_importer
+    restart: unless-stopped
+
+  # Celery Worker
+  worker:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://product_user:${POSTGRES_PASSWORD:-changeme123}@postgres:5432/product_importer
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - product_importer
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    restart: unless-stopped
+
+  # Celery Beat (optional, for scheduled tasks)
+  beat:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://product_user:${POSTGRES_PASSWORD:-changeme123}@postgres:5432/product_importer
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - product_importer
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info"]
+    restart: unless-stopped
+    profiles:
+      - beat
+
+  # Flower for Celery monitoring (optional)
+  flower:
+    image: mher/flower:1.2.0
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      FLOWER_PORT: 5555
+    ports:
+      - "5555:5555"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - product_importer
+    profiles:
+      - monitoring
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  product_importer:
+    driver: bridge
