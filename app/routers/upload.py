@@ -52,7 +52,7 @@ async def upload_csv(
 
     # Start processing in background (don't wait for completion)
     try:
-        loop = asyncio.get_running_loop()
+        loop = asyncio.get_event_loop()
         # Run in background without waiting
         loop.create_task(run_csv_import_async(str(db_job.id), file_path))
     except Exception as e:
