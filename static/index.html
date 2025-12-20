@@ -2001,6 +2001,13 @@
         function editWebhook(webhookId) {
             openWebhookModal(webhookId);
         }
+
+        // Make functions globally available
+        window.editWebhook = editWebhook;
+        window.testWebhook = testWebhook;
+        window.deleteWebhook = deleteWebhook;
+        window.editProduct = editProduct;
+        window.deleteProduct = deleteProduct;
     </script>
 </body>
 </html>

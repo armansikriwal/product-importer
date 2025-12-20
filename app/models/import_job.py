@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Text, DateTime, Enum, func
+from sqlalchemy import Column, Integer, Text, DateTime, Enum, func, String
 from sqlalchemy.dialects.postgresql import UUID
 import uuid
 import enum
@@ -14,7 +14,7 @@ class ImportStatus(enum.Enum):
 class ImportJob(Base):
     __tablename__ = "import_jobs"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     status = Column(Enum(ImportStatus), nullable=False, default=ImportStatus.pending)
     total_rows = Column(Integer)
     processed_rows = Column(Integer, default=0)

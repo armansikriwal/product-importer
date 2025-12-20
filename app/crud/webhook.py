@@ -55,7 +55,11 @@ def update_webhook(db: Session, webhook_id: str, webhook_update: WebhookUpdate):
     if db_webhook:
         update_data = webhook_update.model_dump(exclude_unset=True)
         for key, value in update_data.items():
-            setattr(db_webhook, key, value)
+            # Convert URL to string if it's a URL object
+            if key == 'url':
+                setattr(db_webhook, key, str(value))
+            else:
+                setattr(db_webhook, key, value)
         db.commit()
         db.refresh(db_webhook)
     return db_webhook

@@ -13,10 +13,7 @@ def _uuid_from_string(product_id: str) -> Optional[uuid.UUID]:
         return None
 
 def get_product(db: Session, product_id: str) -> Optional[Product]:
-    product_uuid = _uuid_from_string(product_id)
-    if product_uuid is None:
-        return None
-    return db.query(Product).filter(Product.id == product_uuid).first()
+    return db.query(Product).filter(Product.id == product_id).first()
 
 def _apply_product_filters(query, search: Optional[str] = None, active_only: bool = False):
     """Helper function to apply common filters to product queries"""
@@ -110,11 +107,7 @@ def create_product(db: Session, product: ProductCreate) -> Product:
 
 def update_product(db: Session, product_id: str, product_update: ProductUpdate) -> Optional[Product]:
     """Optimized update that handles SKU normalization and validation"""
-    product_uuid = _uuid_from_string(product_id)
-    if product_uuid is None:
-        return None
-
-    db_product = db.query(Product).filter(Product.id == product_uuid).first()
+    db_product = db.query(Product).filter(Product.id == product_id).first()
     if not db_product:
         return None
 
@@ -129,7 +122,7 @@ def update_product(db: Session, product_id: str, product_update: ProductUpdate) 
         # Check if the new SKU conflicts with another product
         existing = db.query(Product).filter(
             func.lower(Product.sku) == update_data["sku"],
-            Product.id != product_uuid
+            Product.id != product_id
         ).first()
         if existing:
             # Handle SKU conflict - could update the existing one or return error
@@ -146,12 +139,8 @@ def update_product(db: Session, product_id: str, product_update: ProductUpdate) 
 
 def delete_product(db: Session, product_id: str) -> bool:
     """Optimized delete using direct query instead of loading object first"""
-    product_uuid = _uuid_from_string(product_id)
-    if product_uuid is None:
-        return False
-
     # Use delete query directly without loading the object first
-    deleted_rows = db.query(Product).filter(Product.id == product_uuid).delete()
+    deleted_rows = db.query(Product).filter(Product.id == product_id).delete()
     if deleted_rows > 0:
         db.commit()
         return True
