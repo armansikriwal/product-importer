@@ -1,4 +1,4 @@
-from pydantic import BaseModel, HttpUrl, field_serializer, model_serializer
+from pydantic import BaseModel, HttpUrl, field_validator
 from typing import Optional
 from datetime import datetime
 from uuid import UUID
@@ -20,12 +20,13 @@ class Webhook(WebhookBase):
     id: str
     created_at: datetime
 
-    @field_serializer('id')
-    def serialize_id(self, value):
-        """Convert UUID to string for JSON serialization"""
-        if isinstance(value, UUID):
-            return str(value)
-        return value
+    @field_validator('id', mode='before')
+    @classmethod
+    def validate_id(cls, v):
+        """Convert UUID to string during validation"""
+        if isinstance(v, UUID):
+            return str(v)
+        return v
 
     class Config:
         from_attributes = True
