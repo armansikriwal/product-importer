@@ -1,11 +1,12 @@
 from fastapi import FastAPI
-from .routers import upload, jobs
+from .routers import upload, jobs, products
 
 app = FastAPI(title="Product Importer")
 
 # Include routers
 app.include_router(upload.router, prefix="/api/v1", tags=["upload"])
 app.include_router(jobs.router, prefix="/api/v1", tags=["jobs"])
+app.include_router(products.router, prefix="/api/v1", tags=["products"])
 
 @app.get("/")
 async def root():
