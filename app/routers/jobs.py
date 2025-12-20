@@ -19,7 +19,7 @@ async def job_progress_events(job_id: str):
 
         while True:
             # Create a fresh database session for each poll to ensure we get latest data
-            db = SessionLocal()
+            db = SessionLocal()()
             try:
                 db_job = import_job_crud.get_import_job(db, job_id)
                 if not db_job:
@@ -69,6 +69,8 @@ async def job_progress_events(job_id: str):
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Headers": "Cache-Control",
         }
     )
 
