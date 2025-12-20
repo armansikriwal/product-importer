@@ -1,8 +1,12 @@
 from celery import Celery
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Redis URL for Celery broker and result backend
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+logger.info(f"REDIS_URL: {REDIS_URL}")
 
 # Create Celery app
 celery_app = Celery(
@@ -11,6 +15,10 @@ celery_app = Celery(
     backend=REDIS_URL,
     include=["app.workers.tasks"]
 )
+
+# Force Redis as broker even if URL suggests otherwise
+celery_app.conf.broker_url = REDIS_URL
+celery_app.conf.result_backend = REDIS_URL
 
 # Celery configuration
 celery_app.conf.update(
