@@ -3,11 +3,13 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 import os
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://user:password@postgres:5432/product_importer")
+# Get DATABASE_URL at runtime, not import time
+def get_database_url():
+    return os.getenv("DATABASE_URL", "postgresql://user:password@postgres:5432/product_importer")
 
 # Lazy engine creation to avoid import-time database connections
 def get_engine():
-    return create_engine(DATABASE_URL)
+    return create_engine(get_database_url())
 
 def get_session_local():
     return sessionmaker(autocommit=False, autoflush=False, bind=get_engine())
