@@ -11,6 +11,7 @@ python-multipart==0.0.6
 aiofiles==23.2.1
 faker==20.1.0
 typing-extensions==4.9.0
+httpx==0.25.2
 
 # Celery dependencies
 kombu==5.3.4

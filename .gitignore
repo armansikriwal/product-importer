@@ -36,3 +36,7 @@ MANIFEST
 .DS_Store
 Thumbs.db
 uploads/
+
+# Virtual environments
+venv/
+.env/

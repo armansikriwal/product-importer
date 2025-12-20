@@ -683,8 +683,18 @@
                     <button id="search-btn" class="btn btn-outline-primary">
                         <i class="fas fa-search"></i>
                     </button>
+                    <div class="form-check" style="margin-left: 15px;">
+                        <input class="form-check-input" type="checkbox" id="active-only-filter">
+                        <label class="form-check-label">
+                            Active Only
+                        </label>
+                    </div>
                 </div>
                 <div class="action-bar-right">
+                    <button id="add-product-btn" class="btn btn-primary">
+                        <i class="fas fa-plus"></i>
+                        Add Product
+                    </button>
                     <button id="refresh-btn" class="btn btn-outline-secondary">
                         <i class="fas fa-sync-alt"></i>
                         Refresh
@@ -812,6 +822,52 @@
             </div>
         </div>
     </footer>
+
+    <!-- Add Product Modal -->
+    <div class="modal fade" id="addProductModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add New Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="add-product-form">
+                        <div class="mb-3">
+                            <label class="form-label">SKU</label>
+                            <input type="text" class="form-control" id="add-sku" placeholder="e.g., PROD-001" required>
+                            <div class="form-text">Unique product identifier</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Name</label>
+                            <input type="text" class="form-control" id="add-name" placeholder="Product name" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="add-description" rows="3" placeholder="Product description (optional)"></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Price</label>
+                            <input type="number" class="form-control" id="add-price" step="0.01" placeholder="0.00">
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="add-active" checked>
+                                <label class="form-check-label">
+                                    Active
+                                </label>
+                            </div>
+                            <div class="form-text">Whether this product is available for sale</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="save-new-product-btn">Add Product</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Edit Product Modal -->
     <div class="modal fade" id="editProductModal" tabindex="-1">
@@ -981,11 +1037,20 @@
             });
             refreshBtn.addEventListener('click', () => loadProducts());
 
+            // Filter events
+            document.getElementById('active-only-filter').addEventListener('change', handleActiveOnlyFilter);
+
+            // Add product button
+            document.getElementById('add-product-btn').addEventListener('click', () => openAddProductModal());
+
             // Delete all button
             deleteAllBtn.addEventListener('click', handleDeleteAll);
 
             // Edit modal save button
             document.getElementById('save-product-btn').addEventListener('click', saveProductChanges);
+
+            // Add product modal save button
+            document.getElementById('save-new-product-btn').addEventListener('click', saveNewProduct);
 
             // Bulk selection events
             document.getElementById('select-all-checkbox').addEventListener('change', handleSelectAll);
@@ -1194,7 +1259,7 @@
         }
 
         // Load products
-        async function loadProducts(page = 1, search = '') {
+        async function loadProducts(page = 1, search = '', activeOnly = false) {
             try {
                 currentPage = page;
                 currentSearch = search;
@@ -1202,7 +1267,8 @@
                 const params = new URLSearchParams({
                     page: page,
                     page_size: 20,
-                    search: search
+                    search: search,
+                    active_only: activeOnly
                 });
 
                 const response = await fetch(`${API_BASE}/api/v1/products?${params}`);
@@ -1282,7 +1348,7 @@
             // Previous button
             paginationHtml += `
                 <li class="page-item ${data.page <= 1 ? 'disabled' : ''}">
-                    <a class="page-link" href="#" onclick="loadProducts(${data.page - 1}, '${currentSearch}')">
+                    <a class="page-link" href="#" onclick="loadProducts(${data.page - 1}, '${currentSearch}', ${document.getElementById('active-only-filter').checked})">
                         <i class="fas fa-chevron-left"></i>
                     </a>
                 </li>
@@ -1291,11 +1357,12 @@
             // Page numbers
             const startPage = Math.max(1, data.page - 2);
             const endPage = Math.min(totalPages, data.page + 2);
+            const activeOnly = document.getElementById('active-only-filter').checked;
 
             for (let i = startPage; i <= endPage; i++) {
                 paginationHtml += `
                     <li class="page-item ${i === data.page ? 'active' : ''}">
-                        <a class="page-link" href="#" onclick="loadProducts(${i}, '${currentSearch}')">${i}</a>
+                        <a class="page-link" href="#" onclick="loadProducts(${i}, '${currentSearch}', ${activeOnly})">${i}</a>
                     </li>
                 `;
             }
@@ -1303,7 +1370,7 @@
             // Next button
             paginationHtml += `
                 <li class="page-item ${data.page >= totalPages ? 'disabled' : ''}">
-                    <a class="page-link" href="#" onclick="loadProducts(${data.page + 1}, '${currentSearch}')">
+                    <a class="page-link" href="#" onclick="loadProducts(${data.page + 1}, '${currentSearch}', ${activeOnly})">
                         <i class="fas fa-chevron-right"></i>
                     </a>
                 </li>
@@ -1317,6 +1384,57 @@
         function handleSearch() {
             const searchTerm = searchInput.value.trim();
             loadProducts(1, searchTerm);
+        }
+
+        // Handle active only filter
+        function handleActiveOnlyFilter(event) {
+            const isActiveOnly = event.target.checked;
+            loadProducts(1, currentSearch, isActiveOnly);
+        }
+
+        // Open add product modal
+        function openAddProductModal() {
+            // Reset form
+            document.getElementById('add-product-form').reset();
+            // Set default active state
+            document.getElementById('add-active').checked = true;
+
+            // Show modal
+            const modal = new bootstrap.Modal(document.getElementById('addProductModal'));
+            modal.show();
+        }
+
+        // Save new product
+        async function saveNewProduct() {
+            const productData = {
+                sku: document.getElementById('add-sku').value,
+                name: document.getElementById('add-name').value,
+                description: document.getElementById('add-description').value || null,
+                price: document.getElementById('add-price').value ? parseFloat(document.getElementById('add-price').value) : null,
+                active: document.getElementById('add-active').checked
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/api/v1/products`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(productData)
+                });
+
+                if (response.ok) {
+                    showAlert('Product created successfully', 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('addProductModal')).hide();
+                    loadProducts(currentPage, currentSearch);
+                } else {
+                    throw new Error('Create failed');
+                }
+
+            } catch (error) {
+                console.error('Create error:', error);
+                showAlert('Failed to create product', 'danger');
+            }
         }
 
         // Handle delete all

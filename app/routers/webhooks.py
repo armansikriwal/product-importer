@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from typing import Optional
 from ..database import get_db
 from ..crud import webhook as webhook_crud
-from ..schemas.webhook import WebhookCreate, WebhookUpdate, Webhook, WebhookList
+from ..schemas.webhook import WebhookCreate, WebhookUpdate, Webhook, WebhookList, WebhookResponse
 import httpx
 import json
 import logging
@@ -59,12 +60,24 @@ async def get_webhook(webhook_id: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Webhook not found")
     return db_webhook
 
-@router.post("/webhooks", response_model=Webhook, status_code=201)
+@router.post("/webhooks")
 async def create_webhook(webhook: WebhookCreate, db: Session = Depends(get_db)):
     """
     Create a new webhook.
     """
-    return webhook_crud.create_webhook(db=db, webhook=webhook)
+    # Pass the WebhookCreate object directly - field serializer handles URL conversion
+    db_webhook = webhook_crud.create_webhook(db=db, webhook=webhook)
+    # Return JSONResponse to bypass all validation
+    return JSONResponse(
+        status_code=201,
+        content={
+            "id": str(db_webhook.id),
+            "url": db_webhook.url,
+            "event_type": db_webhook.event_type,
+            "enabled": db_webhook.enabled,
+            "created_at": db_webhook.created_at.isoformat()
+        }
+    )
 
 @router.put("/webhooks/{webhook_id}", response_model=Webhook)
 async def update_webhook(

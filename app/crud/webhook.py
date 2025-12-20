@@ -39,7 +39,12 @@ def get_webhooks_count(
     return query.count()
 
 def create_webhook(db: Session, webhook: WebhookCreate):
-    db_webhook = Webhook(**webhook.model_dump())
+    # Explicitly convert URL to string to avoid database type issues
+    db_webhook = Webhook(
+        url=str(webhook.url),
+        event_type=webhook.event_type,
+        enabled=webhook.enabled
+    )
     db.add(db_webhook)
     db.commit()
     db.refresh(db_webhook)
