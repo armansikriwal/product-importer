@@ -134,6 +134,23 @@ def process_csv_import(self, job_id: str, file_path: str):
             db, job_id, ImportStatus.completed, processed_rows=processed_count
         )
 
+        # Trigger webhooks for import completion
+        try:
+            from ..crud import webhook as webhook_crud
+            webhook_payload = {
+                "event": "import.completed",
+                "job_id": job_id,
+                "total_rows": total_rows,
+                "processed_rows": processed_count,
+                "timestamp": "2025-12-20T21:17:00Z"
+            }
+
+            # Import the trigger function
+            from ..routers.webhooks import trigger_webhooks_background
+            trigger_webhooks_background("import.completed", webhook_payload)
+        except Exception as webhook_error:
+            logger.error(f"Error triggering webhooks for import completion: {webhook_error}")
+
         # Clean up file
         try:
             os.remove(file_path)
@@ -147,6 +164,22 @@ def process_csv_import(self, job_id: str, file_path: str):
         import_job_crud.update_import_job_status(
             db, job_id, ImportStatus.failed, error_message=str(e)
         )
+
+        # Trigger webhooks for import failure
+        try:
+            from ..crud import webhook as webhook_crud
+            webhook_payload = {
+                "event": "import.failed",
+                "job_id": job_id,
+                "error_message": str(e),
+                "timestamp": "2025-12-20T21:17:00Z"
+            }
+
+            # Import the trigger function
+            from ..routers.webhooks import trigger_webhooks_background
+            trigger_webhooks_background("import.failed", webhook_payload)
+        except Exception as webhook_error:
+            logger.error(f"Error triggering webhooks for import failure: {webhook_error}")
 
         # Clean up file on error
         try:

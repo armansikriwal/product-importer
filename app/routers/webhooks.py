@@ -118,21 +118,29 @@ async def trigger_webhook(url: str, payload: dict):
     except Exception as e:
         logger.error(f"Failed to send webhook to {url}: {e}")
 
-def trigger_webhooks_background(db: Session, event_type: str, payload: dict):
+def trigger_webhooks_background(event_type: str, payload: dict):
     """
     Trigger webhooks for an event in the background.
+    Creates its own database session to avoid session sharing issues.
     """
+    from ..database import SessionLocal
+
+    print(f"🎯 WEBHOOK TRIGGER: Background webhook trigger called for event: {event_type}")
+    db = SessionLocal()
     try:
         webhooks = webhook_crud.get_enabled_webhooks_by_event(db, event_type)
-        logger.info(f"Triggering {len(webhooks)} webhooks for event: {event_type}")
+        print(f"🎯 WEBHOOK TRIGGER: Found {len(webhooks)} enabled webhooks for event: {event_type}")
 
         for webhook in webhooks:
+            print(f"🎯 WEBHOOK TRIGGER: Triggering webhook to {webhook.url} for event {event_type}")
             # In a real implementation, you'd use a task queue like Celery
             # For now, we'll use asyncio.create_task for background processing
             import asyncio
             asyncio.create_task(trigger_webhook(str(webhook.url), payload))
     except Exception as e:
-        logger.error(f"Error triggering webhooks for {event_type}: {e}")
+        print(f"🎯 WEBHOOK TRIGGER ERROR: {e}")
+    finally:
+        db.close()
 
 @router.post("/webhooks/test/{webhook_id}")
 async def test_webhook(
